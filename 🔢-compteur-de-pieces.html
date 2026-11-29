@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta name="theme-color" content="#24283a" />
+<link rel="manifest" href="manifest.json" />
+<!-- Favicon : à laisser pointer sur l'icône de l'app (générateur d'icônes) -->
+<link rel="icon" type="image/png" href="compteur-de-pieces-icone-512.png" />
+<title>🔢 Compteur de pièces</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { height: 100%; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(160deg, #171a26 0%, #24283a 100%);
+    color: #e5e7eb;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  h1 {
+    color: #2dd4bf;
+    font-size: 1.6rem;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+  .soustitre { color: #9ca3af; font-size: 0.9rem; margin-bottom: 18px; text-align: center; }
+  main {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid #3b4257;
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  /* Objectif */
+  .ligne-objectif { display: flex; align-items: center; gap: 10px; }
+  .ligne-objectif label { color: #9ca3af; font-size: 0.9rem; white-space: nowrap; }
+  .ligne-objectif input {
+    flex: 1;
+    background: #1e2230;
+    border: 1px solid #3b4257;
+    border-radius: 8px;
+    color: #e5e7eb;
+    padding: 8px 10px;
+    font-size: 1rem;
+    outline: none;
+  }
+  .ligne-objectif input:focus { border-color: #14b8a6; }
+  /* Compteur */
+  .compteur-cadre {
+    background: #1e2230;
+    border: 2px solid #0f766e;
+    border-radius: 14px;
+    padding: 18px;
+    text-align: center;
+  }
+  #compteur {
+    font-size: 4rem;
+    font-weight: 700;
+    color: #2dd4bf;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+  #compteur.fini { color: #fbbf24; }
+  .reste { color: #9ca3af; font-size: 0.95rem; margin-top: 6px; min-height: 1.2em; }
+  /* Barre de progression */
+  .progression-cadre { height: 10px; background: #1e2230; border-radius: 5px; overflow: hidden; border: 1px solid #3b4257; }
+  #progression { height: 100%; width: 0%; background: linear-gradient(90deg, #0f766e, #14b8a6, #2dd4bf); transition: width 0.25s ease; border-radius: 5px; }
+  .pct { color: #9ca3af; font-size: 0.85rem; text-align: right; }
+  /* Boutons */
+  .grille-boutons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .grille-boutons button {
+    background: #0f766e;
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 14px 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .grille-boutons button:hover { background: #14b8a6; }
+  .grille-boutons button:active { transform: scale(0.97); }
+  #btnMoins { background: #3b4257; }
+  #btnMoins:hover { background: #4b5563; }
+  .ligne-bas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #btnObjectifAtteint { background: #0f766e; }
+  #btnObjectifAtteint:hover { background: #14b8a6; }
+  #btnReset { background: #3b4257; }
+  #btnReset:hover { background: #f43f5e; }
+  .ligne-bas button {
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  #objectifAtteint { display: none; color: #fbbf24; font-weight: 600; text-align: center; }
+  #erreur { display: none; color: #f43f5e; font-size: 0.9rem; text-align: center; }
+  footer { margin-top: 18px; color: #6b7280; font-size: 0.78rem; text-align: center; }
+  /* Confirm maison */
+  #confirmOverlay {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  #confirmOverlay.visible { opacity: 1; pointer-events: auto; }
+  #confirmBoite {
+    background: #1e2230;
+    border: 2px solid #0f766e;
+    border-radius: 14px;
+    padding: 18px;
+    min-width: 380px;
+    width: calc(100vw - 40px);
+    max-width: 420px;
+    position: relative;
+  }
+  #confirmBoite h3 { color: #2dd4bf; margin-bottom: 10px; padding-right: 30px; }
+  #confirmBoite p { color: #9ca3af; margin-bottom: 16px; line-height: 1.4; }
+  #confirmCroix {
+    position: absolute; top: 10px; right: 12px;
+    background: none; border: none; color: #9ca3af;
+    font-size: 1.3rem; cursor: pointer; line-height: 1;
+  }
+  #confirmCroix:hover { color: #f43f5e; }
+  .confirm-boutons { display: flex; gap: 10px; justify-content: flex-end; }
+  .confirm-boutons button {
+    border: none; border-radius: 8px;
+    padding: 9px 18px; font-size: 0.95rem; cursor: pointer;
+    transition: background 0.15s;
+  }
+  #confirmNon { background: #3b4257; color: #e5e7eb; }
+  #confirmNon:hover { background: #4b5563; }
+  #confirmOui { background: #0f766e; color: #ffffff; font-weight: 600; }
+  #confirmOui:hover { background: #14b8a6; }
+  @media (max-width: 420px) {
+    h1 { font-size: 1.3rem; }
+    #compteur { font-size: 3.2rem; }
+    .grille-boutons { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<h1>🔢 Compteur de pièces</h1>
+<p class="soustitre">Comptez vos pièces, visez l'objectif</p>
+<main>
+  <div class="ligne-objectif">
+    <label for="objectif">🎯 Objectif :</label>
+    <input type="number" id="objectif" inputmode="numeric" min="1" step="1" placeholder="ex. 100" />
+  </div>
+  <div class="compteur-cadre">
+    <div id="compteur">0</div>
+    <div class="reste" id="reste"></div>
+  </div>
+  <div class="progression-cadre"><div id="progression"></div></div>
+  <div class="pct" id="pct"></div>
+  <div class="grille-boutons">
+    <button type="button" id="btnPlus1" title="Ajouter 1 pièce">+ 1</button>
+    <button type="button" id="btnPlus5" title="Ajouter 5 pièces">+ 5</button>
+    <button type="button" id="btnPlus10" title="Ajouter 10 pièces">+ 10</button>
+    <button type="button" id="btnMoins" title="Retirer 1 pièce">− 1</button>
+  </div>
+  <div class="ligne-bas">
+    <button type="button" id="btnObjectifAtteint">Marquer objectif atteint</button>
+    <button type="button" id="btnReset">🔄 Remise à zéro</button>
+  </div>
+  <div id="objectifAtteint">🎯 Objectif atteint, bravo !</div>
+  <div id="erreur"></div>
+</main>
+<footer>100 % local, les sauvegardes restent sur votre appareil</footer>
+
+<!-- Confirm maison (pas de confirm() natif) -->
+<div id="confirmOverlay">
+  <div id="confirmBoite">
+    <button type="button" id="confirmCroix" aria-label="Fermer">✕</button>
+    <h3 id="confirmTitre"></h3>
+    <p id="confirmMessage"></p>
+    <div class="confirm-boutons">
+      <button type="button" id="confirmNon">Non</button>
+      <button type="button" id="confirmOui">Oui</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ----- État -----
+var CLE_ETAT = "compteur_pieces_etat";
+var etat = { compte: 0, objectif: null };
+
+function lireEtat() {
+  try {
+    var brut = localStorage.getItem(CLE_ETAT);
+    if (!brut) { return; }
+    var data = JSON.parse(brut);
+    if (data && typeof data === "object") {
+      if (Number.isInteger(data.compte) && data.compte >= 0) { etat.compte = data.compte; }
+      if (data.objectif === null || (Number.isInteger(data.objectif) && data.objectif >= 1)) { etat.objectif = data.objectif; }
+    }
+  } catch (e) { /* localStorage indisponible ou corrompu : on repart à zéro */ }
+}
+
+function sauverEtat() {
+  try {
+    localStorage.setItem(CLE_ETAT, JSON.stringify(etat));
+  } catch (e) { /* échec non bloquant */ }
+}
+
+// ----- Références DOM -----
+var champObjectif = document.getElementById("objectif");
+var affCompteur = document.getElementById("compteur");
+var affReste = document.getElementById("reste");
+var affProgression = document.getElementById("progression");
+var affPct = document.getElementById("pct");
+var affObjectifAtteint = document.getElementById("objectifAtteint");
+var affErreur = document.getElementById("erreur");
+
+// ----- Helpers -----
+function afficherErreur(message) {
+  if (message) {
+    affErreur.textContent = message;
+    affErreur.style.display = "block";
+  } else {
+    affErreur.style.display = "none";
+  }
+}
+
+function lireObjectifChamp() {
+  var brut = champObjectif.value.trim();
+  if (brut === "") { return null; }
+  var valeur = parseInt(brut, 10);
+  if (isNaN(valeur) || valeur < 1) { return undefined; } // invalide
+  return valeur;
+}
+
+function formaterNombre(n) {
+  return n.toLocaleString("fr-FR");
+}
+
+// ----- Rendu -----
+function rendre() {
+  affCompteur.textContent = formaterNombre(etat.compte);
+  var objectif = etat.objectif;
+  var objectifValide = objectif !== null && objectif >= 1;
+  var atteint = objectifValide && etat.compte >= objectif;
+  affCompteur.classList.toggle("fini", atteint);
+  affObjectifAtteint.style.display = atteint ? "block" : "none";
+  if (objectifValide) {
+    var pct = Math.min(100, (etat.compte / objectif) * 100);
+    affProgression.style.width = pct + "%";
+    affPct.textContent = pct.toFixed(0) + " %";
+    if (atteint) {
+      affReste.textContent = "Objectif de " + formaterNombre(objectif) + " pièces atteint";
+    } else {
+      affReste.textContent = "Reste " + formaterNombre(objectif - etat.compte) + " pièce" + (objectif - etat.compte > 1 ? "s" : "") + " sur " + formaterNombre(objectif);
+    }
+  } else {
+    affProgression.style.width = "0%";
+    affPct.textContent = "";
+    affReste.textContent = etat.compte > 0 ? formaterNombre(etat.compte) + " pièce" + (etat.compte > 1 ? "s" : "") + " comptée" + (etat.compte > 1 ? "s" : "") : "";
+  }
+}
+
+function majObjectifDepuisChamp() {
+  var valeur = lireObjectifChamp();
+  if (valeur === undefined) {
+    afficherErreur("L'objectif doit être un nombre entier ≥ 1.");
+    return;
+  }
+  afficherErreur("");
+  etat.objectif = valeur;
+  sauverEtat();
+  rendre();
+}
+
+// ----- Comptage -----
+function ajouter(n) {
+  etat.compte = Math.max(0, etat.compte + n);
+  afficherErreur("");
+  sauverEtat();
+  rendre();
+}
+
+// ----- Confirm maison (sans confirm() natif) -----
+var confirmResolution = null;
+
+function confirmToast(titre, message) {
+  return new Promise(function (resolve) {
+    confirmResolution = resolve;
+    document.getElementById("confirmTitre").textContent = titre;
+    document.getElementById("confirmMessage").textContent = message;
+    document.getElementById("confirmOverlay").classList.add("visible");
+  });
+}
+
+function fermerConfirm(valeur) {
+  if (confirmResolution === null) { return; } // garde anti-double-résolution
+  document.getElementById("confirmOverlay").classList.remove("visible");
+  var resoudre = confirmResolution;
+  confirmResolution = null;
+  resoudre(valeur);
+}
+
+// ----- Écouteurs -----
+document.getElementById("btnPlus1").addEventListener("click", function () { ajouter(1); });
+document.getElementById("btnPlus5").addEventListener("click", function () { ajouter(5); });
+document.getElementById("btnPlus10").addEventListener("click", function () { ajouter(10); });
+document.getElementById("btnMoins").addEventListener("click", function () { ajouter(-1); });
+
+document.getElementById("btnObjectifAtteint").addEventListener("click", function () {
+  var valeur = lireObjectifChamp();
+  if (valeur === undefined) {
+    afficherErreur("Fixez d'abord un objectif valide (nombre entier ≥ 1).");
+    return;
+  }
+  afficherErreur("");
+  etat.objectif = valeur;
+  etat.compte = valeur;
+  sauverEtat();
+  rendre();
+});
+
+document.getElementById("btnReset").addEventListener("click", function () {
+  confirmToast("🔄 Remise à zéro", "Remettre le compteur à 0 ? L'objectif est conservé.").then(function (reponse) {
+    if (reponse !== true) { return; }
+    etat.compte = 0;
+    sauverEtat();
+    rendre();
+  });
+});
+
+champObjectif.addEventListener("change", majObjectifDepuisChamp);
+champObjectif.addEventListener("keydown", function (e) {
+  if (e.key === "Enter") { majObjectifDepuisChamp(); champObjectif.blur(); }
+});
+
+// Confirm : boutons, croix, clic hors boîte, Échap
+document.getElementById("confirmOui").addEventListener("click", function () { fermerConfirm(true); });
+document.getElementById("confirmNon").addEventListener("click", function () { fermerConfirm(false); });
+document.getElementById("confirmCroix").addEventListener("click", function () { fermerConfirm(null); });
+document.getElementById("confirmOverlay").addEventListener("click", function (e) {
+  if (e.target === document.getElementById("confirmOverlay")) { fermerConfirm(null); }
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && confirmResolution !== null) { fermerConfirm(null); }
+});
+
+// raccourcis clavier : flèches pour compter
+document.addEventListener("keydown", function (e) {
+  if (document.activeElement === champObjectif) { return; } // ne pas compter pendant la saisie de l'objectif
+  if (e.key === "ArrowUp") { ajouter(1); e.preventDefault(); }
+  else if (e.key === "ArrowDown") { ajouter(-1); e.preventDefault(); }
+});
+
+// ----- Initialisation -----
+lireEtat();
+if (etat.objectif !== null) { champObjectif.value = etat.objectif; }
+rendre();
+</script>
+
+<script>
+// Enregistrement du service worker (silencieux en local / file:)
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch(function () {
+    // échec non bloquant : l'app fonctionne quand même
+  });
+}
+</script>
+</body>
+</html>

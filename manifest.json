@@ -1,0 +1,45 @@
+{
+  "id": "/",
+  "name": "🔢 Compteur de pièces",
+  "short_name": "Compteur",
+  "description": "Compteur de pièces d'atelier avec objectif, progression et sauvegarde locale",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./🔢-compteur-de-pieces.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#24283a",
+  "background_color": "#24283a",
+  "launch_handler": { "client_mode": "navigate-existing" },
+  "icons": [
+    {
+      "src": "compteur-de-pieces-icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "compteur-de-pieces-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshot-desktop.png",
+      "sizes": "1920x1080",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Compteur de pièces sur ordinateur"
+    },
+    {
+      "src": "screenshot-mobile.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Compteur de pièces sur mobile"
+    }
+  ]
+}
